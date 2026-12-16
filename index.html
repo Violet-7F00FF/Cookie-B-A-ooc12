@@ -778,7 +778,7 @@ function fontsReady(){
   if(!document.fonts || !D) return Promise.resolve();
   const txt = D.stamps.map(x=>x.place+x.when+x.note).join('') + SET.mine.map(m=>m ? m.place+m.when+m.note : '').join('') + '마음출입국관리소입국허가심사도착✦';
   const F = SF(), M = MF();
-  const p = Promise.all([document.fonts.load(`${F.b} 16px "${F.fam}"`, txt), document.fonts.load(`${F.m} 16px "${F.fam}"`, txt), document.fonts.load(`${M.w} 16px "${M.fam}"`, txt)]).catch(()=>{});
+  const p = Promise.all([document.fonts.load(`${F.b} 16px "${F.fam}"`, txt).catch(()=>{}), document.fonts.load(`${F.m} 16px "${F.fam}"`, txt).catch(()=>{}), document.fonts.load(`${M.w} 16px "${M.fam}"`, txt).catch(()=>{})]);
   return Promise.race([p, new Promise(r=>setTimeout(r, 1500))]);
 }
 async function restamp(){
@@ -836,6 +836,8 @@ async function buildFontCSS(node){
   return (await Promise.all(jobs)).join('\n');
 }
 let saving = false;
+/* 글꼴 하나가 네트워크 문제로 실패해도 저장은 계속해요 */
+const safeLoad = (f, t) => Promise.race([document.fonts.load(f, t).catch(()=>{}), new Promise(r=>setTimeout(r, 4000))]);
 /* 저장 도구가 막혔으면(광고 차단·회사망 등) 다른 주소에서 한 번 더 불러와요 */
 function loadSaver(){
   if(window.htmlToImage || loadSaver.busy) return; loadSaver.busy = true;
@@ -900,7 +902,7 @@ async function savePNG(btn){
   document.body.appendChild(host); const node = host.firstElementChild;
   host.classList.add('final');
   try{
-    if(document.fonts){ await Promise.all([document.fonts.load('800 20px "Nanum Myeongjo"', node.textContent), document.fonts.load('400 14px "Nanum Myeongjo"', node.textContent), document.fonts.load('700 18px Gaegu', node.textContent), document.fonts.load('400 12px "Nanum Gothic Coding"', node.textContent), document.fonts.load(`${SF().b} 16px "${SF().fam}"`, node.textContent), document.fonts.load(`${MF().w} 16px "${MF().fam}"`, node.textContent), document.fonts.load(`${(MFONTS[SET.sigfont]||MFONTS.gaegu).w} 22px "${(MFONTS[SET.sigfont]||MFONTS.gaegu).fam}"`, node.textContent)]); await document.fonts.ready; }
+    if(document.fonts){ await Promise.all([safeLoad('800 20px "Nanum Myeongjo"', node.textContent), safeLoad('400 14px "Nanum Myeongjo"', node.textContent), safeLoad('700 18px Gaegu', node.textContent), safeLoad('400 12px "Nanum Gothic Coding"', node.textContent), safeLoad(`${SF().b} 16px "${SF().fam}"`, node.textContent), safeLoad(`${MF().w} 16px "${MF().fam}"`, node.textContent), safeLoad(`${(MFONTS[SET.sigfont]||MFONTS.gaegu).w} 22px "${(MFONTS[SET.sigfont]||MFONTS.gaegu).fam}"`, node.textContent)]); await Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 4000))]); }
     await Promise.all([...node.querySelectorAll('img')].map(i=>i.decode ? i.decode().catch(()=>{}) : 0));
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const h = Math.ceil(node.getBoundingClientRect().height);
