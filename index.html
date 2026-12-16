@@ -253,11 +253,16 @@ textarea:focus,.npcpick input:focus,.field input[type=text]:focus{outline:none;b
 
 footer{max-width:1260px;margin:0 auto;padding:0 20px 46px;text-align:center;font-size:11.5px;color:var(--sub);line-height:1.8}
 footer b{font-weight:700;color:var(--ink2)}
+.saveov{position:fixed;inset:0;z-index:60;background:rgba(18,22,40,.6);display:flex;align-items:center;justify-content:center;padding:18px}
+.saveov .sv{background:#fff;border-radius:22px;padding:16px;max-width:560px;width:100%;max-height:100%;overflow:auto;text-align:center}
+.saveov img{display:block;width:100%;height:auto;border-radius:12px;-webkit-touch-callout:default;user-select:auto}
+.saveov p{font-size:12.5px;color:var(--sub);margin-top:10px;word-break:keep-all}
+.saveov .btns{justify-content:center}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:50}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-html.final *,html.final *::before,html.final *::after{transition:none!important;animation:none!important}
-html.final .st{opacity:1;transform:var(--r)}
-html.final .vpage .memo{opacity:1}
+.final *,.final *::before,.final *::after{transition:none!important;animation:none!important}
+.final .st{opacity:1;transform:var(--r)}
+.final .vpage .memo{opacity:1}
 
 /* 저장용 펼친 면 */
 .flat{display:flex;padding:30px;background:#eef0f6}
@@ -828,6 +833,30 @@ async function buildFontCSS(node){
   return (await Promise.all(jobs)).join('\n');
 }
 let saving = false;
+const isMobile = () => /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || matchMedia('(pointer:coarse)').matches;
+async function deliver(url, name){
+  const blob = await (await fetch(url)).blob();
+  if(!isMobile()){
+    const bu = URL.createObjectURL(blob), an = document.createElement('a'); an.download = name; an.href = bu; document.body.appendChild(an); an.click(); an.remove();
+    setTimeout(()=>URL.revokeObjectURL(bu), 4000); toast('PNG로 저장했어요'); return;
+  }
+  // 휴대폰: 미리보기 창에서 길게 눌러 저장하거나, 저장 버튼으로 사진 앱에 보내요
+  const ov = document.createElement('div'); ov.className = 'saveov';
+  ov.innerHTML = `<div class="sv"><img alt="저장할 이미지"><p>이미지를 길게 눌러 저장하거나, 아래 버튼을 눌러 주세요.</p><div class="btns"><button class="btn primary" data-a="save">사진 저장</button><button class="btn" data-a="close">닫기</button></div></div>`;
+  ov.querySelector('img').src = url; document.body.appendChild(ov);
+  const file = new File([blob], name, {type:'image/png'});
+  ov.onclick = async e=>{
+    const a = e.target.closest('button')?.dataset.a;
+    if(e.target === ov || a === 'close'){ ov.remove(); return; }
+    if(a === 'save'){
+      try{
+        if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:name}); ov.remove(); return; }
+      }catch(err){ if(err && err.name === 'AbortError') return; }
+      const bu = URL.createObjectURL(blob), an = document.createElement('a'); an.download = name; an.href = bu; document.body.appendChild(an); an.click(); an.remove();
+      setTimeout(()=>URL.revokeObjectURL(bu), 4000); toast('저장을 시작했어요. 안 되면 이미지를 길게 눌러 주세요');
+    }
+  };
+}
 async function savePNG(btn){
   if(saving || !D) return;
   if(!window.htmlToImage){ toast('저장 도구를 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; }
@@ -838,13 +867,13 @@ async function savePNG(btn){
   const F = faces();
   let inner, W;
   if(page===0){ W = 380; inner = `<div class="fp" style="border-radius:0 14px 14px 0;overflow:hidden">${coverHTML().replace('<div class="tap">눌러서 펼치기</div>','')}</div>`; }
-  else { W = 700; inner = `<div class="fp">${F[2*page-1]}</div><div class="fp">${F[2*page]}</div>`; }
+  else { W = 716; inner = `<div style="display:flex;padding:0 7px;background:${SET.cover};border-radius:14px"><div style="display:flex;padding:3px 0;background:repeating-linear-gradient(90deg,#e3e6ea 0 1px,#f7f8fa 1px 2px);border-radius:12px"><div class="fp">${F[2*page-1]}</div><div class="fp">${F[2*page]}</div></div></div>`; }
   host.innerHTML = `<div style="width:${W}px;padding:30px;background:#eef0f6"><div style="display:flex;justify-content:center;filter:drop-shadow(0 12px 18px rgba(20,30,60,.25))">${inner}</div>
     <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#878ca3;margin-top:14px;font-family:Pretendard,sans-serif"><span>${DISCLAIM}</span><span>${CREDIT}</span></div></div>`;
   host.querySelectorAll('.st,.memo').forEach(s=>s.classList.add('on'));
-  host.querySelectorAll('.shade,.cam,.slotph').forEach(s=>s.remove());
+  host.querySelectorAll('.cam,.slotph').forEach(s=>s.remove());
   document.body.appendChild(host); const node = host.firstElementChild;
-  root.classList.add('final');
+  host.classList.add('final');
   try{
     if(document.fonts){ await Promise.all([document.fonts.load('800 20px "Nanum Myeongjo"', node.textContent), document.fonts.load('400 14px "Nanum Myeongjo"', node.textContent), document.fonts.load('700 18px Gaegu', node.textContent), document.fonts.load('400 12px "Nanum Gothic Coding"', node.textContent), document.fonts.load(`${SF().b} 16px "${SF().fam}"`, node.textContent), document.fonts.load(`${MF().w} 16px "${MF().fam}"`, node.textContent), document.fonts.load(`${(MFONTS[SET.sigfont]||MFONTS.gaegu).w} 22px "${(MFONTS[SET.sigfont]||MFONTS.gaegu).fam}"`, node.textContent)]); await document.fonts.ready; }
     await Promise.all([...node.querySelectorAll('img')].map(i=>i.decode ? i.decode().catch(()=>{}) : 0));
@@ -852,12 +881,14 @@ async function savePNG(btn){
     const h = Math.ceil(node.getBoundingClientRect().height);
     const fontEmbedCSS = await buildFontCSS(node) + (USERFONT ? `\n@font-face{font-family:'UserFont';src:url(${USERFONT.data});font-weight:100 900;}` : '');
     const opt = {pixelRatio:2, width:W, height:h, style:{margin:'0',left:'0',top:'0'}, backgroundColor:'#eef0f6', fontEmbedCSS};
-    if(/^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)) await htmlToImage.toPng(node, opt);
+    // 사파리·아이폰(모든 iOS 브라우저)은 첫 번째 그림에서 글꼴·이미지가 빠질 수 있어 한 번 더 그려요
+    const ua = navigator.userAgent, webkit = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua));
+    if(webkit){ await htmlToImage.toPng(node, opt); await htmlToImage.toPng(node, opt); }
     const url = await htmlToImage.toPng(node, opt);
-    const an = document.createElement('a'); an.download = `마음여권_${holderName()}_${(page===0 ? '표지' : page===1 ? '신원' : '도장'+(page-1))}.png`.replace(/[\\/:*?"<>|]/g,''); an.href = url; document.body.appendChild(an); an.click(); an.remove();
-    toast('PNG로 저장했어요');
+    const name = `마음여권_${holderName()}_${(page===0 ? '표지' : page===1 ? '신원' : '도장'+(page-1))}.png`.replace(/[\\/:*?"<>|]/g,'');
+    deliver(url, name);
   }catch(e){ console.error(e); toast('저장에 실패했어요. 다시 시도해 주세요'); }
-  finally{ root.classList.remove('final'); host.remove(); saving = false; btn.disabled = false; btn.textContent = label; }
+  finally{ host.remove(); saving = false; btn.disabled = false; btn.textContent = label; }
 }
 
 /* ───────── 꾸미기 ───────── */
@@ -1035,6 +1066,7 @@ $('#prev').onclick = ()=>{ audio(); go(page - 1); };
 $('#save').onclick = e=>savePNG(e.currentTarget);
 $('#sound').onclick = ()=>{ soundOn = !soundOn; try{ localStorage.setItem('pp-sound', soundOn?'on':'off'); }catch{} syncSound(); if(soundOn){ audio(); sThud(); } };
 (function init(){
+  $('#book').addEventListener('animationend', e=>{ if(e.animationName === 'shake') $('#book').classList.remove('shake'); });
   syncSound();
   $('.bicon').innerHTML = `<svg viewBox="0 0 42 42"><rect width="42" height="42" rx="12" fill="#2c3d70"/><g transform="translate(5 5) scale(.2424)" fill="none" stroke="#d8b45c" stroke-linecap="round" stroke-linejoin="round" style="--cover:#2c3d70">${emblem('#d8b45c').replace(/<\/?svg[^>]*>/g,'')}</g></svg>`;
   try{ const o = localStorage.getItem('pp-owner'); if(o==='npc'){ OWNER = 'npc'; document.querySelectorAll('#ownerSeg button').forEach(x=>x.classList.toggle('on', x.dataset.o==='npc')); } }catch{}
